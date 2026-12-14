@@ -1,37 +1,28 @@
-# Mac2WinRead — Private APFS Reader 0.2
+# Mac2WinRead 0.2 — Offline APFS reader
 
-Windows 11 desktop prototype for reading Apple APFS disks and exporting regular files. **Read-only is a permanent security invariant, not an option.** APFS only; HFS+ is not supported.
+**Prototype. Do not use with your only copy of sensitive data.** Windows 11, Apple APFS USB SSDs only. No HFS+, permanent exports, raw image mode, background service, cloud access, updater or network client. Source code only; no EXE yet.
 
-## STOP before connecting important media
+## Mandatory security policy
+- The original SSD is never intentionally written to, mounted, repaired or formatted by this app. No write mode or override. Only external USB non-boot/non-system disks are considered. Windows must report IsReadOnly=true and a read-only device handle must return ERROR_WRITE_PROTECT to IOCTL_DISK_IS_WRITABLE. A verified compatible forensic hardware write blocker is mandatory. Some blockers will fail these checks and be refused. Software alone cannot prevent other Windows components from writing, especially before the app opens the disk.
+- The app refuses active network adapters reported by Windows and checks during use. This is an additional guard, not an independently verified network sandbox. Physically disconnect Ethernet, disable Wi-Fi, mobile networking, VPN and virtual adapters before attaching the disk; keep the computer offline throughout the session and cleanup.
+- Data is copied only into the dedicated fixed local system-drive folder %LOCALAPPDATA%\Mac2WinRead.session. No user-selectable network, cloud, removable or permanent destination. Unsafe names, links and reparse points are refused; existing files never overwritten. SHA-256 copy verification. Do not open copied files in cloud-connected apps or move copies outside the workspace.
+- Close / clean before eject releases the source and deletes the workspace. The app checks source identity and network status periodically and attempts the same cleanup if it detects removal or connection changes. On ordinary exit and next launch it cleans its workspace. Interrupted I/O, open files, OS failures, abrupt power loss or crashes may delay cleanup. Keep PC offline until cleanup succeeds. Cleanup removes only the designated app folder, not any original or other files. Do not store other files there.
+- Ordinary deletion is not secure erasure, especially on SSDs. BitLocker or equivalent full-volume encryption, trusted dedicated offline Windows installation, disabled cloud sync, and controlled indexing/backup/crash-dump/pagefile behavior are recommended. Native library, firmware, Windows, other applications and local concurrent tampering are outside the app's control. No independent audit or guarantee of zero data remnants.
+- GitHub is for code, documentation and synthetic tests only, never real SSD data, disk images, credentials, logs or exports.
 
-Use a verified USB/SATA/NVMe-compatible forensic hardware write blocker between the original SSD and the PC. Software cannot prevent Windows, other drivers, firmware or other applications from writing before or during access. Do not initialize, repair or format the disk. Test with a disposable APFS SSD first. Keep an independent backup and use a dedicated offline PC for confidential material.
+## Prepare on Windows before connecting the SSD
+Install official Python 3.12 with Tk. Verify the installer signature and download the experimental libfsapfs dependency:
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip download --only-binary=:all: --no-deps -r requirements.txt -d wheels
+Get-FileHash .\wheels\*.whl -Algorithm SHA256
+```
+Compare wheel hash against PyPI file metadata at https://pypi.org/project/libfsapfs-python/20261030/#files; review upstream https://github.com/libyal/libfsapfs. The wheel may be unavailable for your Windows architecture. Then disconnect all networking, install offline and run synthetic tests:
+```powershell
+.\.venv\Scripts\python.exe -m pip --disable-pip-version-check install --no-index --find-links=wheels --no-deps -r requirements.txt
+.\.venv\Scripts\python.exe -B -m unittest -v test_reader
+```
+Run Run.cmd from an administrator terminal. Use a disposable hardware-write-blocked APFS SSD, scan, open, browse, copy, close/clean, then safely eject using Windows. Do not initialize, format or repair the SSD in Windows.
 
-Physical disk access fails closed unless Windows identifies an external USB non-system/non-boot disk, reports IsReadOnly=true, and the opened read-only handle returns ERROR_WRITE_PROTECT from IOCTL_DISK_IS_WRITABLE. No bypass, write-enable switch, disk attribute changes, filesystem mounting or repair commands. A blocker that does not report these states will be rejected. These checks are additional safeguards, not proof of hardware protection. The app does not set read-only attributes itself.
-
-## Setup
-1. Install official CPython 3.12 with Tcl/Tk on Windows. Before attaching sensitive storage, verify the installer signature and prepare the dependency:
-   ```powershell
-   py -3.12 -m venv .venv
-   .\.venv\Scripts\python.exe -m pip download --only-binary=:all: --no-deps -r requirements.txt -d wheels
-   Get-FileHash .\wheels\*.whl -Algorithm SHA256
-   ```
-2. Compare the wheel hash against the corresponding published file on https://pypi.org/project/libfsapfs-python/20261030/#files. Review upstream source at https://github.com/libyal/libfsapfs (LGPL-3.0-or-later). The dependency is experimental; a matching hash is not a security audit.
-3. Disconnect all network connections. Install from the local wheel and run the synthetic tests:
-   ```powershell
-   .\.venv\Scripts\python.exe -m pip --disable-pip-version-check install --no-index --find-links=wheels --no-deps -r requirements.txt
-   .\.venv\Scripts\python.exe -B -m unittest -v test_reader
-   ```
-4. Run Run.cmd for raw images. For physical access, run it from an administrator PowerShell, with a verified hardware blocker and non-sensitive test disk. Scan USB drives, select the correct disk, open, select an APFS container and volume, browse, export regular files. Close source before ejecting.
-
-## Security boundaries
-- Source handles request GENERIC_READ only; images use rb; the partition adapter refuses writes and truncation; the APFS engine opens in r mode.
-- The app has no disk-write, mount, format, repair, attribute-change, network, telemetry, cloud, account or auto-update feature.
-- Export is only to a user-selected existing folder on the fixed Windows system drive, rejecting reparse points, unsafe Windows filenames and existing files. SHA-256 compares source stream and saved bytes; it does not prove parser correctness. Destination must be offline, non-synced and preferably encrypted. Exports are not automatically encrypted. Local concurrent tampering is not covered.
-- No password persistence, but memory, pagefiles, crash dumps, antivirus, OS services and native dependencies are outside the application's control. No independent security audit.
-- GitHub contains application code and synthetic tests only. Never commit SSD contents, disk images, passwords, exported files, logs or confidential samples.
-
-## Validation status
-Prototype only: Windows runtime, physical write blocker, real APFS and encrypted-volume integration tests remain pending. The original v0.1 passed synthetic tests, but v0.2 changes must be separately tested. The pinned library is experimental. No compiled EXE is provided. No guarantee against hardware failure, malicious inputs or other OS processes. Test against disposable media and compare hashes against macOS. For high assurance, use a trusted offline Mac or verified hardware-blocked imaging workflow.
-
-## Files
-private_apfs.py (GUI and reader), test_reader.py (synthetic unit tests), requirements.txt (pinned engine), Run.cmd (offline launcher), SECURITY.md (non-negotiable safeguards), .gitignore.
+## Validation
+No Windows physical SSD, actual APFS volume, encrypted volume, hardware-blocker, disconnection or security integration test has been completed for v0.2. The native parser is experimental and may not support all APFS structures. Synthetic tests cover only selected safeguards. No production assurance; validate on non-sensitive media first and compare copies against macOS.

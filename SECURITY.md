@@ -1,0 +1,2 @@
+# Non-negotiable policy
+No original-media writes. No network operations. No cloud integrations, analytics, accounts, updates or telemetry. Only temporary local system-disk copies, automatically cleaned on close/disconnect detection/exit and next launch. Refuse unconfirmed write protection or active adapters. Never publish source disk data or user files. See README for hardware blocker, encryption, test limitations and ordinary deletion caveats.

@@ -1,0 +1,13 @@
+.venv/
+wheels/
+__pycache__/
+*.pyc
+*.img
+*.raw
+*.dd
+*.dmg
+*.log
+*.zip
+*.env
+Mac2WinRead.session/
+exports/
